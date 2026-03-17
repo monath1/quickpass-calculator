@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuickPass — Priority Score Calculator</title>
+<style>
+:root {
+  --bg:        #f7f5f0;
+  --surface:   #ffffff;
+  --surface2:  #f2f0eb;
+  --ink:       #111118;
+  --muted:     #6b6960;
+  --hint:      #a09e97;
+  --border:    rgba(0,0,0,0.1);
+  --border-md: rgba(0,0,0,0.18);
+  --danger:    #c84b2f;
+  --danger-bg: #ffeae5;
+  --warning:   #9a6800;
+  --warning-bg:#fef3e5;
+  --success:   #1a6640;
+  --success-bg:#e5f2ea;
+  --info:      #185fa5;
+  --info-bg:   #e6f1fb;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:        #16161e;
+    --surface:   #1e1e28;
+    --surface2:  #26262f;
+    --ink:       #f0ede8;
+    --muted:     #a09e97;
+    --hint:      #6b6960;
+    --border:    rgba(255,255,255,0.1);
+    --border-md: rgba(255,255,255,0.18);
+    --danger:    #f08070;
+    --danger-bg: #3a1a12;
+    --warning:   #e8b83a;
+    --warning-bg:#2e2200;
+    --success:   #6ee7b7;
+    --success-bg:#0a2e1e;
+    --info:      #60a5fa;
+    --info-bg:   #0a1e3a;
+  }
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-size:15px; line-height:1.6; min-height:100vh; }
+
+header { background:var(--surface); border-bottom:0.5px solid var(--border); padding:14px 32px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; position:sticky; top:0; z-index:10; }
+.brand { display:flex; align-items:center; gap:10px; }
+.brand-mark { width:32px; height:32px; background:#c84b2f; border-radius:7px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:11px; color:#fff; letter-spacing:0.05em; }
+.brand-name { font-weight:600; font-size:15px; letter-spacing:-0.01em; }
+.brand-sub  { font-size:12px; color:var(--muted); }
+.header-tag { font-size:11px; color:var(--muted); background:var(--surface2); border:0.5px solid var(--border); border-radius:20px; padding:3px 10px; }
+
+main { max-width:1100px; margin:0 auto; padding:28px 24px 60px; }
+
+.kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:24px; }
+.kpi  { background:var(--surface); border:0.5px solid var(--border); border-radius:var(--radius-lg); padding:14px 16px; }
+.kpi-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px; }
+.kpi-val   { font-size:26px; font-weight:500; line-height:1; }
+.kpi-sub   { font-size:12px; color:var(--hint); margin-top:4px; }
+
+.grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+.card { background:var(--surface); border:0.5px solid var(--border); border-radius:var(--radius-lg); padding:20px 22px; }
+.card-title { font-size:11px; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:16px; padding-bottom:10px; border-bottom:0.5px solid var(--border); }
+
+.field { margin-bottom:18px; }
+.field-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+.field-label { font-size:14px; color:var(--ink); }
+.field-val   { font-size:13px; font-weight:500; color:var(--muted); }
+.field-contrib { font-size:11px; color:var(--hint); margin-top:3px; }
+input[type=range] { width:100%; height:4px; border-radius:2px; outline:none; cursor:pointer; appearance:none; -webkit-appearance:none; background:var(--border); accent-color:#c84b2f; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:#c84b2f; cursor:pointer; }
+input[type=range]::-moz-range-thumb { width:16px; height:16px; border-radius:50%; background:#c84b2f; cursor:pointer; border:none; }
+.track { background:var(--border); border-radius:3px; height:3px; margin-top:5px; }
+.fill  { height:3px; border-radius:3px; transition:width 0.25s; }
+
+.select-field { margin-bottom:18px; }
+.select-label { font-size:14px; color:var(--ink); display:block; margin-bottom:6px; }
+select { width:100%; font-size:13px; padding:7px 10px; border-radius:var(--radius-md); border:0.5px solid var(--border-md); background:var(--surface2); color:var(--ink); outline:none; cursor:pointer; }
+select:focus { border-color:#c84b2f; }
+
+.flag-field { margin-bottom:18px; }
+.flag-label { font-size:14px; color:var(--ink); margin-bottom:7px; }
+.flag-btns  { display:flex; gap:8px; }
+.flag-btn { font-size:13px; padding:5px 16px; border-radius:var(--radius-md); border:0.5px solid var(--border-md); background:var(--surface2); color:var(--muted); cursor:pointer; transition:all 0.15s; }
+.flag-btn:hover { border-color:var(--border-md); color:var(--ink); }
+.flag-btn.on  { background:var(--success-bg); color:var(--success); border-color:var(--success); }
+.flag-btn.off { background:var(--surface2); color:var(--muted); border-color:var(--border); }
+.flag-contrib { font-size:11px; color:var(--hint); margin-top:4px; }
+
+.tier-badge { display:inline-block; padding:3px 12px; border-radius:20px; font-size:13px; font-weight:500; }
+.tier-a { background:var(--danger-bg);  color:var(--danger);  }
+.tier-b { background:var(--warning-bg); color:var(--warning); }
+.tier-c { background:var(--surface2);   color:var(--muted);   }
+
+.breakdown { margin-top:4px; }
+.bk-row  { display:flex; align-items:center; gap:8px; margin-bottom:9px; }
+.bk-label { font-size:13px; color:var(--muted); flex:1; min-width:0; }
+.bk-bar-wrap { width:90px; background:var(--border); border-radius:3px; height:5px; flex-shrink:0; }
+.bk-bar  { height:5px; border-radius:3px; background:#c84b2f; transition:width 0.3s; }
+.bk-val  { font-size:12px; color:var(--hint); width:26px; text-align:right; flex-shrink:0; }
+
+.rec { margin-top:16px; padding:12px 14px; border-radius:var(--radius-md); font-size:13px; line-height:1.6; border-left:3px solid; }
+.rec-a { background:var(--danger-bg);  color:var(--danger);  border-color:var(--danger);  }
+.rec-b { background:var(--warning-bg); color:var(--warning); border-color:var(--warning); }
+.rec-c { background:var(--surface2);   color:var(--muted);   border-color:var(--border);  }
+.rec-note { font-size:11px; opacity:0.75; margin-top:4px; }
+
+.weight-note { margin-top:20px; padding:12px 14px; border-radius:var(--radius-md); background:var(--info-bg); border:0.5px solid var(--info); font-size:12px; color:var(--info); line-height:1.6; }
+.weight-note strong { font-weight:500; }
+
+footer { border-top:0.5px solid var(--border); padding:20px 32px; text-align:center; font-size:12px; color:var(--hint); }
+
+@media (max-width: 680px) {
+  .kpis { grid-template-columns:repeat(2,1fr); }
+  .grid  { grid-template-columns:1fr; }
+  header { padding:12px 16px; }
+  main   { padding:20px 14px 48px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark">QP</div>
+    <div>
+      <div class="brand-name">QuickPass</div>
+      <div class="brand-sub">Priority Score Calculator</div>
+    </div>
+  </div>
+  <div class="header-tag">CS Matchmakers &nbsp;·&nbsp; Hackathon 2026</div>
+</header>
+
+<main>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">Priority score</div>
+      <div class="kpi-val" id="kpi-score">—</div>
+      <div class="kpi-sub" id="kpi-score-sub"></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Tier</div>
+      <div class="kpi-val" id="kpi-tier" style="font-size:18px;padding-top:4px">—</div>
+      <div class="kpi-sub" id="kpi-tier-sub"></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">CSS level required</div>
+      <div class="kpi-val" id="kpi-css" style="font-size:16px;padding-top:5px">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Kick-off urgency</div>
+      <div class="kpi-val" id="kpi-urg" style="font-size:16px;padding-top:5px">—</div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- LEFT: inputs -->
+    <div class="card">
+      <div class="card-title">Deal inputs</div>
+
+      <div class="field">
+        <div class="field-head"><span class="field-label">ARR</span><span class="field-val" id="s-arr">—</span></div>
+        <input type="range" min="0" max="100" step="1" value="68" id="arr" data-log="true" data-min="10" data-max="3000">
+        <div class="field-contrib" id="c-arr"></div>
+        <div class="track"><div class="fill" id="f-arr" style="background:#185fa5"></div></div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="field-label">Total Cisco spend</span><span class="field-val" id="s-cisco">—</span></div>
+        <input type="range" min="0" max="100" step="1" value="71" id="cisco" data-log="true" data-min="10" data-max="5000">
+        <div class="field-contrib" id="c-cisco"></div>
+        <div class="track"><div class="fill" id="f-cisco" style="background:#185fa5"></div></div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="field-label">Deal complexity</span><span class="field-val" id="s-complex">—</span></div>
+        <input type="range" min="1" max="10" step="0.5" value="8.5" id="complex">
+        <div class="field-contrib" id="c-complex"></div>
+        <div class="track"><div class="fill" id="f-complex" style="background:#9a6800"></div></div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="field-label">Expansion potential</span><span class="field-val" id="s-expand">—</span></div>
+        <input type="range" min="0" max="100" step="1" value="77" id="expand" data-log="true" data-min="10" data-max="5000">
+        <div class="field-contrib" id="c-expand"></div>
+        <div class="track"><div class="fill" id="f-expand" style="background:#1a6640"></div></div>
+      </div>
+
+      <div class="select-field">
+        <label class="select-label">Deal type</label>
+        <select id="dealtype">
+          <option value="1.00">New logo</option>
+          <option value="1.12" selected>Competitive displacement (+12%)</option>
+          <option value="0.95">Expansion (−5%)</option>
+          <option value="0.90">Renewal (−10%)</option>
+        </select>
+      </div>
+
+      <div class="select-field">
+        <label class="select-label">Compliance / regulatory</label>
+        <select id="compliance">
+          <option value="0">None</option>
+          <option value="0.3">Light — GDPR only</option>
+          <option value="0.6" selected>Standard — regulated industry</option>
+          <option value="1.0">Heavy — FS / Healthcare / Gov</option>
+        </select>
+      </div>
+
+      <div class="select-field">
+        <label class="select-label">Customer environment complexity</label>
+        <select id="env">
+          <option value="0.1">Simple — cloud-native</option>
+          <option value="0.5">Moderate — hybrid</option>
+          <option value="1.0" selected>Complex — on-prem + hybrid + 3+ integrations</option>
+        </select>
+      </div>
+
+      <div style="font-size:11px;color:var(--info);background:var(--info-bg);border:0.5px solid var(--info);border-radius:var(--radius-md);padding:8px 12px;margin-bottom:10px;">ARR, Cisco spend, and expansion sliders use a log scale — small movements at the low end represent big relative changes.</div>
+      <div class="weight-note">
+        <strong>Current weights:</strong> ARR 25% · Complexity 20% · Competitive disp. 12% · Cisco spend 10% · Expansion 8% · Engagement commitment 8% · Environment 7% · Compliance 6% &nbsp;·&nbsp; <em>Exec sponsor: +8 pt bonus (optional — applied only when known)</em>
+      </div>
+    </div>
+
+    <!-- RIGHT: flags + breakdown -->
+    <div class="card">
+      <div class="card-title">Risk &amp; urgency flags</div>
+
+      <div class="flag-field">
+        <div class="flag-label">Competitive displacement</div>
+        <div class="flag-btns">
+          <button class="flag-btn on"  id="disp-yes" onclick="setFlag('disp',true)">Yes</button>
+          <button class="flag-btn off" id="disp-no"  onclick="setFlag('disp',false)">No</button>
+        </div>
+        <div class="flag-contrib" id="c-disp"></div>
+      </div>
+
+      <div class="flag-field">
+        <div class="flag-label">Executive sponsor <span style="font-size:11px;color:var(--hint);font-weight:400">(optional — bonus +8 pts when known)</span></div>
+        <div class="flag-btns">
+          <button class="flag-btn off" id="exec-yes" onclick="setFlag('exec',true)">Yes</button>
+          <button class="flag-btn off" id="exec-no"  onclick="setFlag('exec',false)">No</button>
+          <button class="flag-btn on"  id="exec-unk" onclick="setFlag('exec',null)">Unknown</button>
+        </div>
+        <div class="flag-contrib" id="c-exec"></div>
+      </div>
+
+      <div class="flag-field">
+        <div class="flag-label">Engagement commitment &lt; 48 hrs</div>
+        <div class="flag-btns">
+          <button class="flag-btn on"  id="eng-yes" onclick="setFlag('eng',true)">Yes</button>
+          <button class="flag-btn off" id="eng-no"  onclick="setFlag('eng',false)">No</button>
+        </div>
+        <div class="flag-contrib" id="c-eng"></div>
+      </div>
+
+      <div class="card-title" style="margin-top:20px">Score breakdown</div>
+      <div class="breakdown" id="breakdown"></div>
+
+      <div id="rec"></div>
+    </div>
+
+  </div>
+</main>
+
+<footer>QuickPass &nbsp;·&nbsp; CS Matchmakers &nbsp;·&nbsp; Hackathon 2026 &nbsp;·&nbsp; The right resource for every customer.</footer>
+
+<script>
+const MAX = { arr:3000, cisco:5000, expand:5000 };
+const W   = { arr:0.25, cisco:0.10, complex:0.20, expand:0.08, comp:0.06, env:0.07, disp:0.12, eng:0.08 };
+const EXEC_BONUS = 8;
+const flags = { disp:true, exec:null, eng:true };
+
+function setFlag(k, v) {
+  flags[k] = v;
+  if (k === 'exec') {
+    document.getElementById('exec-yes').className = 'flag-btn ' + (v === true  ? 'on' : 'off');
+    document.getElementById('exec-no' ).className = 'flag-btn ' + (v === false ? 'on' : 'off');
+    document.getElementById('exec-unk').className = 'flag-btn ' + (v === null  ? 'on' : 'off');
+  } else {
+    document.getElementById(k+'-yes').className = 'flag-btn ' + (v  ? 'on' : 'off');
+    document.getElementById(k+'-no' ).className = 'flag-btn ' + (!v ? 'on' : 'off');
+  }
+  calc();
+}
+
+const fmt   = v => v >= 1000 ? '$' + (v/1000).toFixed(1) + 'M' : '$' + Math.round(v) + 'K';
+const ptsFmt = v => (v > 0 ? '+' : '') + Math.round(v) + ' pts';
+
+function logVal(id) {
+  const el = document.getElementById(id);
+  const min = parseFloat(el.dataset.min);
+  const max = parseFloat(el.dataset.max);
+  const t = el.value / 100;
+  return Math.round(Math.pow(10, Math.log10(min) + t * (Math.log10(max) - Math.log10(min))));
+}
+
+function calc() {
+  const arr     = logVal('arr');
+  const cisco   = logVal('cisco');
+  const complex = +document.getElementById('complex').value;
+  const expand  = logVal('expand');
+  const comp    = +document.getElementById('compliance').value;
+  const env     = +document.getElementById('env').value;
+  const mod     = +document.getElementById('dealtype').value;
+
+  const n = {
+    arr:     arr / MAX.arr,
+    cisco:   cisco / MAX.cisco,
+    complex: complex / 10,
+    expand:  expand / MAX.expand,
+    comp,
+    env,
+    disp:    flags.disp ? 1 : 0,
+    eng:     flags.eng  ? 1 : 0,
+  };
+
+  const raw   = Object.keys(W).reduce((s,k) => s + W[k] * n[k], 0);
+  const execBonus = flags.exec === true ? EXEC_BONUS : 0;
+  const score = Math.min(100, Math.round(raw * mod * 100) + execBonus);
+  const tier  = score >= 75 ? 'A' : score >= 50 ? 'B' : 'C';
+  const css   = (score >= 75 || flags.exec === true || flags.disp) ? 'Senior / Principal' : score >= 50 ? 'Mid-level' : 'Associate';
+  const urg   = flags.eng ? '< 48 hours' : score >= 75 ? '< 72 hours' : 'Standard';
+  const color = tier === 'A' ? 'var(--danger)' : tier === 'B' ? 'var(--warning)' : 'var(--muted)';
+
+  document.getElementById('kpi-score').textContent = score;
+  document.getElementById('kpi-score').style.color  = color;
+  document.getElementById('kpi-score-sub').textContent = 'out of 100';
+  document.getElementById('kpi-tier').innerHTML = `<span class="tier-badge tier-${tier.toLowerCase()}">${tier}</span>`;
+  document.getElementById('kpi-css').textContent = css;
+  document.getElementById('kpi-urg').textContent  = urg;
+
+  document.getElementById('s-arr').textContent     = fmt(arr);
+  document.getElementById('s-cisco').textContent   = fmt(cisco);
+  document.getElementById('s-complex').textContent = complex.toFixed(1) + ' / 10';
+  document.getElementById('s-expand').textContent  = fmt(expand);
+
+  const setBar = (id, pct) => { const el = document.getElementById('f-'+id); if(el) el.style.width = Math.round(pct*100)+'%'; };
+  setBar('arr', n.arr); setBar('cisco', n.cisco); setBar('complex', n.complex); setBar('expand', n.expand);
+
+  const pts = k => Math.round(W[k] * n[k] * mod * 100);
+
+  document.getElementById('c-arr').textContent     = `Contribution to score: ${pts('arr')} pts`;
+  document.getElementById('c-cisco').textContent   = `Contribution to score: ${pts('cisco')} pts`;
+  document.getElementById('c-complex').textContent = `Contribution to score: ${pts('complex')} pts`;
+  document.getElementById('c-expand').textContent  = `Contribution to score: ${pts('expand')} pts`;
+  document.getElementById('c-disp').textContent    = flags.disp ? `Applied — ${ptsFmt(pts('disp'))} to score` : 'Not applied';
+  document.getElementById('c-exec').textContent    = flags.exec === true ? `Bonus applied — +${EXEC_BONUS} pts (outside base formula)` : flags.exec === false ? 'Not present — no bonus applied' : 'Unknown — bonus not applied';
+  document.getElementById('c-eng').textContent     = flags.eng  ? `Applied — ${ptsFmt(pts('eng'))}  to score` : 'Not applied';
+
+  const rows = [
+    { label:'ARR / product spend',    val:pts('arr'),     max:Math.round(W.arr*100) },
+    { label:'Deal complexity',         val:pts('complex'), max:Math.round(W.complex*100) },
+    { label:'Competitive disp.',       val:pts('disp'),    max:Math.round(W.disp*100) },
+    { label:'Total Cisco spend',       val:pts('cisco'),   max:Math.round(W.cisco*100) },
+    { label:'Exec sponsor (bonus)',     val:flags.exec === true ? EXEC_BONUS : 0, max:EXEC_BONUS },
+    { label:'Expansion potential',     val:pts('expand'),  max:Math.round(W.expand*100) },
+    { label:'Environment complexity',  val:pts('env'),     max:Math.round(W.env*100) },
+    { label:'Compliance / reg.',       val:pts('comp'),    max:Math.round(W.comp*100) },
+    { label:'Engagement commitment',   val:pts('eng'),     max:Math.round(W.eng*100) },
+  ].sort((a,b) => b.val - a.val);
+
+  document.getElementById('breakdown').innerHTML = rows.map(r => `
+    <div class="bk-row">
+      <span class="bk-label">${r.label}</span>
+      <div class="bk-bar-wrap"><div class="bk-bar" style="width:${r.max > 0 ? Math.round((r.val/r.max)*100) : 0}%"></div></div>
+      <span class="bk-val">${r.val}</span>
+    </div>`).join('');
+
+  const modPct  = Math.round((mod - 1) * 100);
+  const modNote = modPct !== 0 ? `${modPct > 0 ? '+' : ''}${modPct}% deal type modifier applied.` : '';
+  const recMsg  = tier === 'A'
+    ? `Tier A — assign ${css} CSS immediately${flags.eng ? ', kick-off within 48 hrs' : ''}. ${flags.disp ? 'Competitive displacement: first 90 days are critical. ' : ''}${flags.exec === true ? 'Executive sponsor engaged — CSS must be senior-ready.' : ''}`
+    : tier === 'B'
+    ? `Tier B — assign ${css} CSS within standard window. Monitor expansion signals.`
+    : `Tier C — eligible for digital-touch or partner routing. Review if health score changes.`;
+
+  document.getElementById('rec').innerHTML =
+    `<div class="rec rec-${tier.toLowerCase()}">${recMsg}${modNote ? `<div class="rec-note">${modNote}</div>` : ''}</div>`;
+}
+
+document.querySelectorAll('input[type=range], select').forEach(el => el.addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>
